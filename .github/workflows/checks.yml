@@ -174,7 +174,7 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: docs/site/package-lock.json
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: services/cli/go.mod
           cache: false
@@ -251,7 +251,7 @@ jobs:
       - run: dotnet restore
       - run: dotnet build --no-restore --verbosity quiet
       - run: dotnet test --no-build --verbosity quiet
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: services/cli/go.mod
           cache: false
@@ -289,7 +289,7 @@ jobs:
           path: frontend/.next/cache
           key: ${{ runner.os }}-${{ runner.arch }}-next-24-${{ hashFiles('frontend/package-lock.json') }}-${{ github.sha }}
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-next-24-${{ hashFiles('frontend/package-lock.json') }}-
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: services/cli/go.mod
           cache: false
@@ -319,7 +319,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: services/cli/go.mod
           cache-dependency-path: services/cli/go.sum
