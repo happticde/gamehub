@@ -78,8 +78,12 @@ A green result from an older base does not verify the combined changes.
 
 ## Keep .NET versions together
 
-Docker version updates ignore major upgrades for `dotnet/*` images. Minor and patch
-updates remain enabled. A .NET major upgrade needs one reviewed migration of
+Dependabot skips standalone major version updates for `dotnet/*` images and the
+`Microsoft.Extensions.Hosting` NuGet package. Minor and patch updates remain enabled.
+Review the host package and its transitive dependencies during the next .NET migration.
+[Pull request #130](https://github.com/happticde/gamehub/pull/130) pulled in
+`System.Text.Json` 11.0.0 through Hosting 11.0.0 and failed the dependency scan.
+A .NET major upgrade needs one reviewed migration of
 `global.json`, target frameworks, NuGet packages, SDK images, and runtime images.
 Do not remove the SDK selection guard to make an isolated image update pass.
 The rule uses [`ignore.update-types`](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#update-types-ignore),
@@ -103,7 +107,10 @@ The service Dockerfiles copy the central manifest before restoring packages.
 Backend CI starts a temporary PostgreSQL database. This runs the PostgreSQL migration
 and isolation tests as well as the SQLite tests when database packages change.
 The same early check keeps all Go builders aligned with the CLI toolchain.
-Update the CLI toolchain and its Docker build stages together when applying a Go security patch.
+Docker updates cover the four application directories. For a Go patch, update the
+`toolchain` line in `services/cli/go.mod` and the Go image in `.devcontainer/Dockerfile`
+alongside all application builders. Run `python3 scripts/ci/check-dependencies.py`
+before pushing. Keep the module's minimum `go` version unchanged for a toolchain patch.
 
 ## Read a failed update check
 
