@@ -25,15 +25,18 @@ class DependencyTests(unittest.TestCase):
         (root / "tests/Test.csproj").write_text(
             '<Project><ItemGroup><PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />'
             '</ItemGroup></Project>')
+        repo = Path(__file__).resolve().parents[2]
         (root / ".devcontainer").mkdir()
         (root / ".devcontainer/Dockerfile").write_text(
-            (Path(__file__).resolve().parents[2] / '.devcontainer/Dockerfile').read_text())
+            (repo / '.devcontainer/Dockerfile').read_text())
         (root / "services/cli").mkdir(parents=True)
-        (root / "services/cli/go.mod").write_text('module example.test/cli\n\ngo 1.26.0\ntoolchain go1.27.3\n')
+        module = (repo / "services/cli/go.mod").read_text()
+        (root / "services/cli/go.mod").write_text(module)
+        go_version = re.search(r'^toolchain go(\S+)$', module, re.MULTILINE).group(1)
         for path in ("frontend/Dockerfile", "services/core/Dockerfile", "services/ingest/Dockerfile", "services/mcp/Dockerfile"):
             file = root / path
             file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text('FROM golang:1.27.3-bookworm AS builder\n')
+            file.write_text(f'FROM golang:{go_version}-bookworm AS builder\n')
         for service, name, runtime in (("core", "Core", "aspnet"), ("ingest", "Ingest", "aspnet"), ("mcp", "Mcp", "runtime")):
             (root / f"services/{service}/GameHub.{name}.csproj").write_text(
                 '<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>')
@@ -165,10 +168,11 @@ class DependencyTests(unittest.TestCase):
         self.assertIn("needs.select.outputs.images == 'true'", image_job)
 
     def test_a_go_builder_cannot_keep_an_older_toolchain(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            self.fixture(root)
-            file = root / 'frontend/Dockerfile'
-            file.write_text(file.read_text().replace('1.27.3', '1.27.2'))
-            with self.assertRaisesRegex(ValueError, 'Go builders must match'):
-                dependencies.check(root)
+        for path in ('frontend/Dockerfile', '.devcontainer/Dockerfile'):
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                self.fixture(root)
+                file = root / path
+                file.write_text(re.sub(r'FROM golang:[^\s-]+-', 'FROM golang:1.26.0-', file.read_text()))
+                with self.assertRaisesRegex(ValueError, 'Go builders must match'):
+                    dependencies.check(root)
