@@ -53,6 +53,45 @@ function loadTs(path, modules) {
     return exports;
 }
 
+test("the proxy admits only the exact authorization start and keeps consent private", async () => {
+    class NextResponse extends Response {
+        static next() { return new Response(null, { status: 204 }); }
+    }
+    const { proxy } = loadTs("proxy.ts", {
+        "next/server": { NextResponse }, "@/lib/auth-session": {},
+        "@/lib/external-request-url": {}, "@/lib/session-ended": {},
+    });
+    const check = async (pathname, method) => (await proxy({ nextUrl: { pathname }, method })).status;
+    assert.equal(await check("/connect/authorize", "GET"), 204);
+    assert.equal(await check("/connect/authorize", "POST"), 404);
+    for (const path of ["/connect/authorize/", "/connect/authorize/consent", "/connect/verify", "/internal/mcp/readiness"]) {
+        assert.equal(await check(path, "GET"), 404);
+        assert.equal(await check(path, "POST"), 404);
+    }
+});
+
+test("remote acceptance requires an explicit managed deployment opt-in for both entry points", async () => {
+    const f = fixture();
+    try {
+        const { forwardMcpRequest } = loadTs("lib/mcp-gateway.ts", {
+            "server-only": {},
+            "@/lib/mcp-managed-config.mjs": { getManagedMcpConfig: () => getManagedMcpConfig(f.env),
+                managedMcpHeaders: () => assert.fail("disabled routes must not generate upstream proof") },
+            "@/lib/mcp-remote-contract": {},
+        });
+        for (const setting of [undefined, "false", "TRUE", "1"]) {
+            f.env.MCP_REMOTE_ACCEPTANCE = setting;
+            for (const [path, method] of [["/connect/authorize", "GET"], ["/mcp", "GET"], ["/mcp", "POST"], ["/mcp", "DELETE"]]) {
+                const request = new Request(origin + path, { method, headers: { host: "games.example" } });
+                assert.equal((await forwardMcpRequest(request)).status, 404);
+            }
+        }
+        f.env.MCP_REMOTE_ACCEPTANCE = "true";
+        assert.equal(getManagedMcpConfig(f.env).remoteAcceptance, true);
+        assert.equal(getManagedMcpConfig({ ...f.env, MCP_MANAGED_ENABLED: "false" }), null);
+    } finally { f.dispose(); }
+});
+
 test("real native Node request uses internal Host and generated proof; route/header/redirect boundaries hold", async () => {
     const discovery = "/.well-known/oauth-protected-resource/mcp";
     const issuer = "/.well-known/oauth-authorization-server";
@@ -126,6 +165,7 @@ test("real native Node request uses internal Host and generated proof; route/hea
             assert.equal((await gateway.forwardMcpRequest(request(path))).status, 404);
             assert.equal((await gateway.forwardMcpRequest(request(path + "/", "GET"))).status, 404);
         }
+        config.remoteAcceptance = true;
         const transport = await gateway.forwardMcpRequest(request("/mcp", "POST", { authorization: "Basic untrusted" }));
         assert.equal(transport.status, 401);
         assert.equal(transport.headers.get("www-authenticate"), challenge);
@@ -149,7 +189,7 @@ test("private HTTP transport forwards bounded protocol headers and cancels an up
     });
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
-    const config = { instance: origin, core: new URL(`http://127.0.0.1:${server.address().port}`),
+    const config = { instance: origin, remoteAcceptance: true, core: new URL(`http://127.0.0.1:${server.address().port}`),
         generation: state.Generation, transportKey: state.TransportKey };
     const modules = { "server-only": {}, "@/lib/mcp-managed-config.mjs": { getManagedMcpConfig: () => config, managedMcpHeaders },
         "@/lib/mcp-remote-contract": loadTs("lib/mcp-remote-contract.ts", {}) };
@@ -210,7 +250,7 @@ test("native login gateway forwards only the fixed browser receipt and never fol
     });
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
-    const config = { instance: origin, core: new URL(`http://127.0.0.1:${server.address().port}`),
+    const config = { instance: origin, remoteAcceptance: true, core: new URL(`http://127.0.0.1:${server.address().port}`),
         generation: state.Generation, transportKey: state.TransportKey };
     const contract = loadTs("lib/mcp-remote-contract.ts", {});
     const { forwardMcpRequest } = loadTs("lib/mcp-gateway.ts", { "server-only": {},

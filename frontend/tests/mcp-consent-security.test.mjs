@@ -75,6 +75,11 @@ async function routeHarness(options = {}) {
     return { POST: route.POST, calls, request };
 }
 
+test("the native review form preserves Origin while omitting the request URI from Referer", async () => {
+    const page = await readFile(new URL("../app/mcp/authorize/page.tsx", import.meta.url), "utf8");
+    assert.match(page, /referrer:\s*"strict-origin"/);
+});
+
 test("native decision rejects unsafe input and navigates only to the exact committed callback", async () => {
     const clientId = "https://chatgpt.com/oauth/codex/client.json";
     const pending = "urn:ietf:params:oauth:request_uri:" + "A".repeat(43);
@@ -100,12 +105,13 @@ test("native decision rejects unsafe input and navigates only to the exact commi
         method: "POST", body, headers: { origin, "content-type": "application/x-www-form-urlencoded",
             cookie: "access=browser-ticket", authorization: "Bearer caller-provided", ...headers },
     });
+    assert.equal((await route.POST(request(input, { origin: "null", "sec-fetch-site": "same-origin" }))).status, 403);
     assert.equal((await route.POST(request(input, { origin: "https://other.example" }))).status, 403);
     assert.equal((await route.POST(request(input + "&action=deny"))).status, 400);
     assert.equal((await route.POST(request(input + "&tenantId=arbitrary"))).status, 400);
     assert.equal((await route.POST(request("x".repeat(4097)))).status, 400);
     assert.equal(calls.length, 0);
-    const approved = await route.POST(request(input));
+    const approved = await route.POST(request(input, { "sec-fetch-site": "same-origin", referer: origin + "/" }));
     assert.equal(approved.status, 303);
     assert.equal(approved.headers.get("location"), callback);
     assert.equal(approved.headers.get("referrer-policy"), "no-referrer");

@@ -25,6 +25,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     // Protocol routes must never read browser cookies or redirect an assistant to browser login.
     // Private/unknown connect paths fail closed even when the external proxy is misconfigured.
     const path = request.nextUrl.pathname;
+    // The managed gateway checks the deployment opt-in before contacting Core.
+    if (path === "/connect/authorize" && request.method === "GET") return NextResponse.next();
     if (path === "/connect" || path.startsWith("/connect/")) {
         if (!["/connect/device", "/connect/token", "/connect/revoke"].includes(path)) {
             return new NextResponse(null, { status: 404 });
