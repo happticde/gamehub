@@ -9,7 +9,9 @@ import { getManagedMcpConfig } from "@/lib/mcp-managed-config.mjs";
 import { parseMcpRemotePreview, parseMcpRemoteRequest } from "@/lib/mcp-remote-contract";
 
 export const metadata: Metadata = {
-    title: "Review assistant access — GameHub", robots: { index: false, follow: false }, referrer: "no-referrer",
+    title: "Review assistant access — GameHub", robots: { index: false, follow: false },
+    // Native form POSTs need Origin. Keep the pending request out of the Referer header.
+    referrer: "strict-origin",
 };
 export const dynamic = "force-dynamic";
 
