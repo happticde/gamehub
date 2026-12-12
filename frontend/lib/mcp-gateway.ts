@@ -20,7 +20,11 @@ export async function forwardMcpRequest(request: Request): Promise<Response> {
     if (!isMcpGatewayRoute(url.pathname, request.method)) return new Response(null, { status: 404 });
     try {
         const config = getManagedMcpConfig();
-        if (!config) return new Response(null, { status: 404 });
+        const remote = url.pathname === "/mcp";
+        const authorize = url.pathname === "/connect/authorize";
+        if (!config || ((remote || authorize) && !config.remoteAcceptance)) {
+            return new Response(null, { status: 404 });
+        }
         // Native Node fetch owns its upstream Host. Validate the incoming public authority here;
         // Core restores that authority only after checking the generated transport proof.
         if (request.headers.get("host")?.toLowerCase() !== new URL(config.instance).host.toLowerCase()
@@ -28,8 +32,6 @@ export async function forwardMcpRequest(request: Request): Promise<Response> {
             return new Response(null, { status: 403 });
         }
         const library = url.pathname.startsWith("/api/library");
-        const remote = url.pathname === "/mcp";
-        const authorize = url.pathname === "/connect/authorize";
         const authorization = request.headers.get("authorization");
         if (library && (!authorization || !/^Bearer [!-~]+$/.test(authorization))) return new Response(null, { status: 401 });
         const forwardAuthorization = library || (remote && /^Bearer(?: |$)/i.test(authorization ?? ""));

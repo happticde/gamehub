@@ -1,0 +1,23 @@
+# Isolated test site only. Replace the example peer with the tester's direct
+# address as seen by Caddy. Never use a shared proxy address or forwarded header.
+games.example.com {
+    @private path /mcp/ /connect/verify /connect/verify/* /connect/authorize/* /internal /internal/*
+    @outside {
+        not remote_ip 192.0.2.1
+        not path /api/auth/oidc/backchannel-logout
+    }
+    handle @private {
+        respond 404
+    }
+    handle @outside {
+        respond 404
+    }
+    handle {
+        reverse_proxy FRONTEND_PRIVATE_ADDRESS:3000 {
+            header_up Host games.example.com
+            header_up -X-GameHub-Mcp-Transport-Key
+            header_up -X-GameHub-Mcp-Bff-Key
+            header_up -X-GameHub-Mcp-Generation
+        }
+    }
+}

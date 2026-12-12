@@ -155,6 +155,28 @@ is bound to the displayed account and its verified provider session. The callbac
 code, original state, and exact issuer after Core commits the decision. The shipped Frontend
 and Caddy block the public authorization entry point until the remote release gate.
 
+### Isolated acceptance for #80
+
+Use the existing test project and managed volumes for [manual acceptance #131](https://github.com/happticde/gamehub/issues/131).
+The following controls apply only to the pre-release test site.
+
+1. On the test proxy, adapt [Caddyfile.mcp-acceptance](../deploy/Caddyfile.mcp-acceptance).
+   Set both hostnames, the protected Frontend upstream and the tester's direct source address
+   in place of `192.0.2.1`. Use a dedicated test address or a private tunnel with a distinct peer.
+   The site restricts access to that peer, except for the provider's signed back-channel logout.
+   Validate and reload the test site before enabling the Frontend switch.
+2. In the source checkout, use the test project's original Compose name. Rebuild Frontend with
+   `GAMEHUB_MCP_REMOTE_ACCEPTANCE=true docker compose -p gamehub-qa -f docker-compose.yml -f compose.mcp.yaml up -d --build --no-deps frontend`.
+   Repeat the assignment when recreating Frontend during the test. The switch defaults to off.
+3. From the allowed client, run `curl -i -X POST https://games.example.com/mcp` with the test
+   hostname. Expect `401` and a `WWW-Authenticate` header pointing to the site's resource metadata.
+   The stateless transport returns `405` for GET. A request from a different peer returns `404`.
+4. After testing, revoke the test connections, restore the standard [Caddy site](../deploy/Caddyfile.mcp)
+   and recreate Frontend with the same command using `GAMEHUB_MCP_REMOTE_ACCEPTANCE=false`.
+   Verify that the same POST returns `404`.
+
+### Private consent and browser callbacks
+
 `/connect/verify` and the new `/connect/authorize/consent`, including trailing-slash/subpath variants,
 are private server-to-server paths. They return 404 at the public edge and have no public gateway
 handler, even if Caddy is misconfigured. Core still requires service trust plus verified owner proof.
