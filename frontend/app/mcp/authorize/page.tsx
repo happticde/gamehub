@@ -18,8 +18,9 @@ export const dynamic = "force-dynamic";
 async function loadReview(params: Record<string, string | string[] | undefined>) {
     const request = parseMcpRemoteRequest(params.client_id, params.request_uri);
     const config = getManagedMcpConfig();
+    if (!config?.remoteEnabled) return null;
     const token = (await cookies()).get(ACCESS_TOKEN_COOKIE)?.value;
-    if (!config || !token) return null;
+    if (!token) return null;
     const upstream = await sendMcpRemoteConsent(request, { action: "preview" }, token);
     if (!upstream.ok) return null;
     return { request, preview: parseMcpRemotePreview(await upstream.json(), config.instance, request.clientId) };

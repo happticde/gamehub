@@ -18,7 +18,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (rejected) return rejected;
     try {
         const config = getManagedMcpConfig();
-        if (!config) return new NextResponse(null, { status: 404, headers });
+        if (!config?.remoteEnabled) return new NextResponse(null, { status: 404, headers });
         const form = await readForm(request);
         const native = parseMcpRemoteRequest(form.get("client_id"), form.get("request_uri"));
         const action = form.get("action");

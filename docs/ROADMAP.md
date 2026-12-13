@@ -170,10 +170,13 @@ See the [MCP guide](guides/mcp.md) for client setup, including Codex.
   guarded two-owner, SQLite/PostgreSQL lifecycle and operator gates. Capability stays default-off;
   [#75](https://github.com/happticde/gamehub/issues/75) records exact candidate readiness and human
   release/enablement. API-key compatibility remains separate. Source support is not publication.
-- **Phase 3 — Remote transport (planned):** Add Streamable HTTP for centrally hosted MCP access.
-  Define authentication, connection lifecycle, and deployment requirements before exposing it.
-  ADR-016 proposes a Core-hosted HTTP adapter, Authorization Code with PKCE, separate resource
-  audiences, and initially pre-registered clients. The stdio image remains available for local clients.
+- **Phase 3 — Remote transport (implementation and acceptance gate):** Core hosts
+  [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports)
+  behind the managed Frontend. Native Codex and Hermes use browser consent, restricted
+  [client metadata](mcp-minimal-setup-contract.md#native-clients-and-registration-decision)
+  and a separate resource. The local Docker client remains available. Remote access stays
+  off by default. [#80](https://github.com/happticde/gamehub/issues/80) tracks release
+  verification before publication and [operator enablement](guides/mcp-deployment.md#enable-remote-clients).
 
 ---
 

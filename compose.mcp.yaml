@@ -9,8 +9,8 @@ services:
   frontend:
     environment:
       MCP_MANAGED_ENABLED: "true"
-      # Temporary opt-in for the isolated remote acceptance site only.
-      MCP_REMOTE_ACCEPTANCE: "${GAMEHUB_MCP_REMOTE_ACCEPTANCE:-false}"
+      # Remote login and transport require a separate, explicit operator decision.
+      MCP_REMOTE_ENABLED: "${GAMEHUB_MCP_REMOTE_ENABLED:-false}"
     volumes:
       - mcp_frontend_state:/var/lib/gamehub-mcp-frontend:ro
   mcp-setup:

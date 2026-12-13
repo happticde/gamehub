@@ -86,13 +86,14 @@ test("native decision rejects unsafe input and navigates only to the exact commi
     const callback = "http://localhost:43127/callback?" + new URLSearchParams({ state: "fixture", code: "fixture", iss: origin + "/" });
     const calls = [];
     let upstreamLocation = callback;
+    const config = { instance: origin, remoteEnabled: false };
     const route = await loadTs("app/api/mcp/authorize/route.ts", {
         "next/server": { NextResponse },
         "@/lib/browser-request": { rejectUnsafeBrowserRequest: request => isTrustedBrowserMutation(request.headers, origin)
             ? null : new NextResponse(null, { status: 403 }) },
         "@/lib/auth-session": { ACCESS_TOKEN_COOKIE: "access", REFRESH_TOKEN_COOKIE: "refresh",
             isAccessTokenFresh: token => token === "browser-ticket", rotateRefreshToken: () => { throw new Error("unexpected rotation"); } },
-        "@/lib/mcp-managed-config.mjs": { getManagedMcpConfig: () => ({ instance: origin }) },
+        "@/lib/mcp-managed-config.mjs": { getManagedMcpConfig: () => config },
         "@/lib/mcp-remote-contract": remoteContract,
         "@/lib/mcp-consent": { sendMcpRemoteConsent: async (input, decision, token) => {
             calls.push({ client: input.clientId, action: decision.action, write: decision.allowTrackingWrite, token });
@@ -105,6 +106,10 @@ test("native decision rejects unsafe input and navigates only to the exact commi
         method: "POST", body, headers: { origin, "content-type": "application/x-www-form-urlencoded",
             cookie: "access=browser-ticket", authorization: "Bearer caller-provided", ...headers },
     });
+    // A form opened before an operator disabled remote access cannot complete consent.
+    assert.equal((await route.POST(request(input))).status, 404);
+    assert.equal(calls.length, 0);
+    config.remoteEnabled = true;
     assert.equal((await route.POST(request(input, { origin: "null", "sec-fetch-site": "same-origin" }))).status, 403);
     assert.equal((await route.POST(request(input, { origin: "https://other.example" }))).status, 403);
     assert.equal((await route.POST(request(input + "&action=deny"))).status, 400);

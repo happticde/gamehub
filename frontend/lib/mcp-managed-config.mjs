@@ -62,7 +62,7 @@ export function getManagedMcpConfig(env = process.env) {
         .some(key => key?.trim() === state.TransportKey || key?.trim() === state.ConsentKey)) throw new Error("configuration_conflict");
     return { instance: state.PublicOrigin, key: state.ConsentKey, core: destination,
         transportKey: state.TransportKey, generation: state.Generation,
-        remoteAcceptance: env.MCP_REMOTE_ACCEPTANCE === "true" };
+        remoteEnabled: env.MCP_REMOTE_ENABLED === "true" };
 }
 
 /** Fixed internal proof. Never add these headers to a caller-selected destination. */

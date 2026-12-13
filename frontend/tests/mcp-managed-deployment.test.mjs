@@ -64,30 +64,37 @@ test("the proxy admits only the exact authorization start and keeps consent priv
     const check = async (pathname, method) => (await proxy({ nextUrl: { pathname }, method })).status;
     assert.equal(await check("/connect/authorize", "GET"), 204);
     assert.equal(await check("/connect/authorize", "POST"), 404);
-    for (const path of ["/connect/authorize/", "/connect/authorize/consent", "/connect/verify", "/internal/mcp/readiness"]) {
+    for (const path of ["/connect/authorize/", "/connect/authorize/consent", "/connect/authorize/consent/",
+        "/connect/verify", "/connect/verify/extra", "/connect/register", "/internal/mcp/readiness",
+        "/mcp/", "/mcp/sse", "/mcp/authorize/consent", "/mcp/verify/"]) {
         assert.equal(await check(path, "GET"), 404);
         assert.equal(await check(path, "POST"), 404);
     }
 });
 
-test("remote acceptance requires an explicit managed deployment opt-in for both entry points", async () => {
+test("only explicit remote enablement admits native login, transport and pending consent", async () => {
     const f = fixture();
     try {
-        const { forwardMcpRequest } = loadTs("lib/mcp-gateway.ts", {
+        const modules = {
             "server-only": {},
             "@/lib/mcp-managed-config.mjs": { getManagedMcpConfig: () => getManagedMcpConfig(f.env),
                 managedMcpHeaders: () => assert.fail("disabled routes must not generate upstream proof") },
-            "@/lib/mcp-remote-contract": {},
-        });
-        for (const setting of [undefined, "false", "TRUE", "1"]) {
-            f.env.MCP_REMOTE_ACCEPTANCE = setting;
+            "@/lib/mcp-remote-contract": {}, "@/lib/oidc": {}, "@/lib/browser-origin-security": {},
+        };
+        const { forwardMcpRequest } = loadTs("lib/mcp-gateway.ts", modules);
+        const { sendMcpRemoteConsent } = loadTs("lib/mcp-consent.ts", modules);
+        // Upgrading an isolated test installation must never enable production by accident.
+        f.env.MCP_REMOTE_ACCEPTANCE = "true";
+        for (const setting of [undefined, "", "false", "TRUE", "1", "true "]) {
+            f.env.MCP_REMOTE_ENABLED = setting;
             for (const [path, method] of [["/connect/authorize", "GET"], ["/mcp", "GET"], ["/mcp", "POST"], ["/mcp", "DELETE"]]) {
                 const request = new Request(origin + path, { method, headers: { host: "games.example" } });
                 assert.equal((await forwardMcpRequest(request)).status, 404);
             }
+            await assert.rejects(sendMcpRemoteConsent({}, { action: "preview" }, "fixture"), /mcp_remote_consent_disabled/);
         }
-        f.env.MCP_REMOTE_ACCEPTANCE = "true";
-        assert.equal(getManagedMcpConfig(f.env).remoteAcceptance, true);
+        f.env.MCP_REMOTE_ENABLED = "true";
+        assert.equal(getManagedMcpConfig(f.env).remoteEnabled, true);
         assert.equal(getManagedMcpConfig({ ...f.env, MCP_MANAGED_ENABLED: "false" }), null);
     } finally { f.dispose(); }
 });
@@ -165,7 +172,12 @@ test("real native Node request uses internal Host and generated proof; route/hea
             assert.equal((await gateway.forwardMcpRequest(request(path))).status, 404);
             assert.equal((await gateway.forwardMcpRequest(request(path + "/", "GET"))).status, 404);
         }
-        config.remoteAcceptance = true;
+        config.remoteEnabled = true;
+        for (const path of ["/mcp/", "/connect/verify", "/connect/authorize/consent", "/internal/mcp/readiness"]) {
+            for (const method of ["GET", "POST", "DELETE"]) {
+                assert.equal((await gateway.forwardMcpRequest(request(path, method))).status, 404);
+            }
+        }
         const transport = await gateway.forwardMcpRequest(request("/mcp", "POST", { authorization: "Basic untrusted" }));
         assert.equal(transport.status, 401);
         assert.equal(transport.headers.get("www-authenticate"), challenge);
@@ -189,7 +201,7 @@ test("private HTTP transport forwards bounded protocol headers and cancels an up
     });
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
-    const config = { instance: origin, remoteAcceptance: true, core: new URL(`http://127.0.0.1:${server.address().port}`),
+    const config = { instance: origin, remoteEnabled: true, core: new URL(`http://127.0.0.1:${server.address().port}`),
         generation: state.Generation, transportKey: state.TransportKey };
     const modules = { "server-only": {}, "@/lib/mcp-managed-config.mjs": { getManagedMcpConfig: () => config, managedMcpHeaders },
         "@/lib/mcp-remote-contract": loadTs("lib/mcp-remote-contract.ts", {}) };
@@ -250,7 +262,7 @@ test("native login gateway forwards only the fixed browser receipt and never fol
     });
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
-    const config = { instance: origin, remoteAcceptance: true, core: new URL(`http://127.0.0.1:${server.address().port}`),
+    const config = { instance: origin, remoteEnabled: true, core: new URL(`http://127.0.0.1:${server.address().port}`),
         generation: state.Generation, transportKey: state.TransportKey };
     const contract = loadTs("lib/mcp-remote-contract.ts", {});
     const { forwardMcpRequest } = loadTs("lib/mcp-gateway.ts", { "server-only": {},
