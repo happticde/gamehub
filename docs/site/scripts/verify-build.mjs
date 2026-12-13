@@ -16,6 +16,15 @@ for (const snapshot of metadata.snapshots) {
   assert.ok(titles.length >= snapshot.pages, 'Search index omitted handbook pages: ' + version);
   assert.ok(titles.every(document => document.u.startsWith(base + version + '/')),
     'Search results escape their documentation version: ' + version);
+  for (const file of snapshot.downloads) {
+    const staged = readFileSync(path.join(site, '.generated/static', file));
+    assert.deepEqual(readFileSync(path.join(site, 'build', file)), staged);
+    const guides = file.endsWith('/compose.yaml') ? ['installation', 'mcp-deployment'] : ['mcp-deployment'];
+    for (const guide of guides) {
+      const html = readFileSync(path.join(site, 'build', version, 'guides', guide, 'index.html'), 'utf8');
+      assert.ok(html.includes(`href="${base}${file}"`), `Missing ${file} link in ${version}/${guide}`);
+    }
+  }
 }
 const policyPath = path.join(site, 'publication.json');
 if (existsSync(policyPath)) {

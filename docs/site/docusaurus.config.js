@@ -16,6 +16,7 @@ module.exports = {
   tagline: 'Connect your libraries. Understand your collection.',
   url: siteUrl,
   baseUrl,
+  staticDirectories: ['static', '.generated/static'],
   customFields: {previewCommit},
   ...(previewCommit ? {headTags: [{tagName: 'meta', attributes: {name: 'robots', content: 'noindex, nofollow'}}]} : {}),
   favicon: 'img/gamehub.svg',

@@ -4,8 +4,8 @@
 
 GameHub has a frontend/BFF, Core, Ingest, and persistent databases. The CLI and MCP server are
 clients rather than additional database owners.
-Use the standalone [release Compose template](../../docker-compose.images.yml).
-Save it as `compose.yaml` in your installation folder.
+For published images, [download compose.yaml](../../docker-compose.images.yml)
+and save it in your installation folder.
 It downloads published images and uses PostgreSQL for Core and SQLite for Ingest.
 Follow [Installation](installation.md) for the first setup.
 
@@ -61,7 +61,7 @@ deployment setting before retrying the save.
 
 ## Use published release images
 
-Set `GAMEHUB_VERSION` to a published release tag, such as `v0.2.0`.
+Set `GAMEHUB_VERSION` to a published release tag, such as `v0.6.0`.
 The release Compose file uses that tag for all three images:
 
 ```text

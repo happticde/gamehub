@@ -1,13 +1,14 @@
 # Prepare the MCP server
 
-This is the supported server preparation path for [Model Context Protocol (MCP)](https://modelcontextprotocol.io/)
-user connections in versions containing [#114](https://github.com/happticde/gamehub/issues/114).
-It reuses your existing GameHub installation, database, provider sign-in and Caddy upstream.
-Remote login and library access are **off by default**. Prepare the server first.
-Only [enable remote clients](#enable-remote-clients) after the owner publishes a release
-that passes the [remote access gate](https://github.com/happticde/gamehub/issues/80).
+Add [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) connections to a running
+GameHub installation. Remote login and library access are **off by default**. Prepare the
+server first. To [enable remote clients](#enable-remote-clients), use a published release
+that supports remote access (0.6.0 or later).
 
 ## Before setup
+
+Starting from scratch? [Install GameHub](installation.md), [configure HTTPS](deployment.md)
+and [set up provider sign-in](authentication.md) first.
 
 Your browser must already sign in through an external [OpenID Connect provider](https://openid.net/specs/openid-connect-core-1_0.html)
 at the public HTTPS GameHub origin, with secure cookies. Preserve the existing provider settings,
@@ -15,23 +16,28 @@ account admission, guarded multi-user switch, project name and volumes. This set
 Caddy may run on another server; its existing connection to Frontend must be restricted to that
 proxy over a trusted private network or encrypted tunnel. Secure that website connection first.
 
-Use the same release's base Compose file, `compose.mcp.yaml`, Core and Frontend images.
-For a published installation, obtain the files from that release's included
-`gamehub-source-VERSION.tar.gz`, keeping your existing base filename `compose.yaml` and installation
-directory. Update the installed base from `docker-compose.images.yml`, preserving your deployment
-customizations. Older base files lack the matching `mcp-setup` image definition. Never download
-setup files from a newer development branch for an older release. Source installations already
-contain both entry points.
+### Get the setup files
 
-The shipped files are:
+Choose the handbook version that matches your installed release. For example, use the
+0.6.0 handbook with `GAMEHUB_VERSION=v0.6.0`. Keep the same installation folder and
+Compose project name so the services continue using your existing data volumes.
+If your browser displays a file as text, use **Save as** and keep the filename shown below.
 
-| Location | Purpose |
+| File | Where it goes |
 | --- | --- |
-| `docker-compose.yml` | Source build entry point, including the dormant setup build |
-| `docker-compose.images.yml` (installed as `compose.yaml`) | Published images at your existing selected release tag |
-| `compose.mcp.yaml` | The single MCP addition for either entry point |
-| `deploy/Caddyfile.mcp` | Complete site example using the existing Frontend upstream |
-| `frontend/scripts/mcp-readiness.mjs` | Installed inside Frontend; checks both services without printing secrets |
+| [compose.yaml](../../docker-compose.images.yml) | Base file for published images on the GameHub host. This is the file from the initial installation, also called `docker-compose.images.yml` in the release archive. |
+| [compose.mcp.yaml](../../compose.mcp.yaml) | Save beside the base file on the GameHub host. It adds the managed storage and setup service settings. |
+| [Caddyfile.mcp](../../deploy/Caddyfile.mcp) | Site example for the Caddy host. [Adapt it](#update-the-existing-caddy-site) after checking readiness. |
+
+**Already running published images?** Keep your existing `compose.yaml`. If it lacks the
+`mcp-setup` service, compare it with the download and merge the changes while preserving
+your custom settings. Save the two Compose files under the exact names shown above.
+
+**Building from source?** Your checkout already contains the files you need. Use
+`docker-compose.yml` in place of `compose.yaml` in every command below. Keep
+`compose.mcp.yaml` alongside it and use `deploy/Caddyfile.mcp` for the proxy.
+If you use the published images directly from the checkout, use `docker-compose.images.yml`
+as the base instead.
 
 Only explicit enablement and your existing canonical public origin are new setup inputs. Keep
 that origin byte-for-byte consistent with `GAMEHUB_PUBLIC_ORIGIN` and your working provider callback;
@@ -41,17 +47,14 @@ Compose addition or Caddy file.
 
 ## Prepare state, then deploy
 
-From the existing installation directory, with the existing Compose project name, run:
+Run these commands from your installation folder. Keep your usual `-p PROJECT` option
+if you use one. Replace the example origin with your own. For a source build, add
+`--build` after `run` to build the setup image.
 
 ```bash
 docker compose -f compose.yaml -f compose.mcp.yaml run --rm --no-deps mcp-setup \
   --enable --public-origin https://games.example.com
 ```
-
-For source installations replace `compose.yaml` with `docker-compose.yml` and add `--build`
-to `run` to build the matching setup image. For the repository image entry point use
-`docker-compose.images.yml`. Continue using your existing `-p PROJECT` or Compose project selection
-on every command; a different project creates different data volumes.
 
 Expected setup output is `{"Code":"ready","DaysRemaining":...}` and exit status `0`.
 The short-lived setup runs as root only to assign the existing Core and Frontend service owners.
@@ -75,7 +78,7 @@ configuration containing your existing deployment secrets as a diagnostic shortc
 
 ## Update the existing Caddy site
 
-Use the complete shipped `deploy/Caddyfile.mcp` as the site definition. Replace
+Use [Caddyfile.mcp](../../deploy/Caddyfile.mcp) as the site definition. Replace
 `games.example.com` in both the site address and `header_up Host`, and replace
 `FRONTEND_PRIVATE_ADDRESS:3000` with the existing protected Frontend upstream. Preserve any existing
 upstream transport/timeouts required by your protected connection. A non-default public port must

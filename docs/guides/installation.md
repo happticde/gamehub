@@ -26,13 +26,18 @@ mkdir gamehub
 cd gamehub
 ```
 
-Open the [release Compose template](../../docker-compose.images.yml) on GitHub.
-Choose **Download raw file** and save it as `compose.yaml` in this folder.
-This complete file runs the frontend, Core, Ingest, and PostgreSQL using published images.
+Select your release in the handbook version menu, then **[download compose.yaml](../../docker-compose.images.yml)**.
+Save it as `compose.yaml` in the new `gamehub` folder. If your browser opens the file as text,
+use **Save as** and keep the `.yaml` extension. This is the complete [Docker Compose](https://docs.docker.com/compose/)
+file for Frontend, Core, Ingest and PostgreSQL. If you already have the release archive,
+copy `docker-compose.images.yml` from it and name the copy `compose.yaml`.
 
-Set `GAMEHUB_VERSION=v0.2.0` for GameHub 0.2.0. For another published release, use its full tag
-and matching handbook version. All three application images use the same version.
-The images support Linux AMD64 and ARM64.
+Use the full release tag for all three images, for example `GAMEHUB_VERSION=v0.6.0` for
+GameHub 0.6.0. The images support Linux AMD64 and ARM64.
+
+For assistant connections, finish the base installation and provider sign-in first.
+The [assistant server setup](mcp-deployment.md#before-setup) supplies the optional
+`compose.mcp.yaml` file that goes alongside `compose.yaml`.
 
 ## 3. Supply the local configuration
 
@@ -41,7 +46,7 @@ Replace every placeholder with a separately generated value. Keep your values pr
 
 | Variable | What to supply |
 | --- | --- |
-| `GAMEHUB_VERSION` | `v0.2.0`, or the full tag of your chosen published release |
+| `GAMEHUB_VERSION` | Full tag of your chosen release, for example `v0.6.0` |
 | `GAMEHUB_API_KEY` | Independent random operator key; at least 32 printable, non-space ASCII characters |
 | `GAMEHUB_JWT_SIGNING_KEY` | Different random signing secret; at least 32 bytes |
 | `POSTGRES_PASSWORD` | Strong unique database password |
