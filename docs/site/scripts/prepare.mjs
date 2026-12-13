@@ -6,6 +6,12 @@ import {fileURLToPath} from 'node:url';
 import {generateNotices} from '../../../licensing/generate.mjs';
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// Only these public templates may be published. Never take a file path from a page.
+const setupFiles = new Map([
+  ['docker-compose.images.yml', 'compose.yaml'],
+  ['compose.mcp.yaml', 'compose.mcp.yaml'],
+  ['deploy/Caddyfile.mcp', 'Caddyfile.mcp'],
+]);
 const stableTag = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 function git(root, ...args) {
@@ -71,7 +77,8 @@ function readSource(root, ref, name) {
     if (!entry.startsWith('100644 blob ') && !entry.startsWith('100755 blob ')) {
       throw new Error(`Missing or non-regular documentation input: ${ref}:${name}`);
     }
-    return git(root, 'show', `${ref}:${name}`) + '\n';
+    // Preserve the original whitespace and final newline of downloadable templates.
+    return execFileSync('git', ['show', `${ref}:${name}`], {cwd: root, encoding: 'utf8'});
   }
   const fullPath = path.join(root, name);
   // Check every parent as well: a symlinked guides directory must not escape the allowlist.
@@ -83,7 +90,7 @@ function readSource(root, ref, name) {
   return readFileSync(fullPath, 'utf8');
 }
 
-export function rewriteSourceLinks(markdown, name, included, repository, ref) {
+export function rewriteSourceLinks(markdown, name, included, repository, ref, downloads = new Map()) {
   // Keep code examples byte-for-byte. Only Markdown destinations outside fences are rewritten.
   let fence = null;
   return markdown.split('\n').map(line => {
@@ -108,6 +115,7 @@ export function rewriteSourceLinks(markdown, name, included, repository, ref) {
       if (repoPath.startsWith('../') || repoPath.split('/').some(part => part === '.env' || part.startsWith('.env.'))) {
         throw new Error(`Disallowed source link in ${name}`);
       }
+      if (downloads.has(repoPath)) return `](pathname:///${downloads.get(repoPath)}${suffix})`;
       return `](https://github.com/${repository}/blob/${encodeURIComponent(ref)}/${repoPath}${suffix})`;
     });
   }).join('\n');
@@ -148,7 +156,9 @@ export function prepare({root, output, releases = [], repository = 'happticde/ga
     }
     const manifest = JSON.parse(readSource(root, sha, 'docs/site/content.json'));
     validateManifest(manifest);
-    snapshots.push({version: tag.slice(1), ref: sha, manifest});
+    // A handbook correction may update instructions but cannot replace released templates.
+    const productRef = source === tag ? sha : git(root, 'rev-parse', '--verify', `${tag}^{commit}`);
+    snapshots.push({version: tag.slice(1), ref: sha, productRef, manifest});
   }
   if (candidate) {
     if (publication.withdrawnVersions.includes(candidate)) throw new Error('Candidate version is withdrawn');
@@ -158,21 +168,35 @@ export function prepare({root, output, releases = [], repository = 'happticde/ga
   for (const name of ['.generated', 'versioned_docs', 'versioned_sidebars']) {
     rmSync(path.join(output, name), {recursive: true, force: true});
   }
+  const assets = path.join(output, '.generated/static');
+  mkdirSync(assets, {recursive: true});
   const digest = createHash('sha256');
   const metadata = [];
   const currentSha = git(root, 'rev-parse', 'HEAD');
-  function render({version, ref, manifest}) {
+  function render({version, ref, productRef = ref, manifest}) {
     const included = validateManifest(manifest);
     const destination = path.join(output, version === 'current' ? '.generated/current' : `versioned_docs/version-${version}`);
     const sourceRef = ref || (version === 'current' ? 'main' : currentSha);
     digest.update(JSON.stringify([version, manifest]));
+    const downloads = new Map();
+    if (manifest.setupDownloads === true) {
+      const directory = `downloads/${version === 'current' ? 'next' : version}`;
+      mkdirSync(path.join(assets, directory), {recursive: true});
+      for (const [source, filename] of setupFiles) {
+        const content = readSource(root, productRef, source);
+        const target = `${directory}/${filename}`;
+        writeFileSync(path.join(assets, target), content);
+        digest.update(JSON.stringify([target, content]));
+        downloads.set(source, target);
+      }
+    }
     const sidebar = manifest.sections.map(section => ({
       type: 'category', label: section.label, collapsed: section.label !== 'Start here',
       items: section.items.map(name => name.slice(0, -3)),
     }));
     for (const name of included) {
       const raw = readSource(root, ref, `docs/${name}`);
-      const markdown = rewriteSourceLinks(raw, name, included, repository, sourceRef);
+      const markdown = rewriteSourceLinks(raw, name, included, repository, sourceRef, downloads);
       const frontmatter = [
         '---', `id: ${path.posix.basename(name, '.md')}`,
         ...(name === 'index.md' ? ['slug: /', 'title: GameHub handbook'] : []),
@@ -185,7 +209,7 @@ export function prepare({root, output, releases = [], repository = 'happticde/ga
     }
     if (version === 'current') writeJson(path.join(output, '.generated/sidebar.json'), {handbook: sidebar});
     else writeJson(path.join(output, `versioned_sidebars/version-${version}-sidebars.json`), {handbook: sidebar});
-    metadata.push({version, commit: ref || currentSha, pages: included.size});
+    metadata.push({version, commit: ref || currentSha, pages: included.size, downloads: [...downloads.values()]});
   }
   render({version: 'current', ref: currentRef, manifest: currentManifest});
   snapshots.forEach(render);

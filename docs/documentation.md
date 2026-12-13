@@ -64,7 +64,12 @@ runbooks; `.mdx` is reserved for site components if explicitly introduced later.
 
 Edit the original Markdown page, not generated output. Add new pages to a section in
 `docs/site/content.json`. Keep links to other handbook pages relative and use English content.
-Links to source files outside `docs/` are rewritten to GitHub at the corresponding source ref.
+Links to source files outside `docs/` normally point to GitHub at the corresponding source ref.
+Editions with `setupDownloads: true` in their content manifest serve three files directly
+from the handbook. Use relative Markdown links to `docker-compose.images.yml`,
+`compose.mcp.yaml` and `deploy/Caddyfile.mcp`. The first downloads as `compose.yaml`.
+Numbered editions always use templates from the product tag, even when a later commit
+corrects the instructions. Next uses the current source or the selected preview commit.
 Do not use local `file://` links, real secrets, private account details, or deployment logs.
 
 Generated current pages, version directories, sidebars, search indexes, and build outputs are
@@ -132,8 +137,9 @@ manual workflow for a separate preview at `https://happticde.github.io/gamehub/d
 
 Preview mode restores the stable site from the last successful publication archive and changes
 only `/dev/`. It does not publish newly merged stable content as a side effect. The trusted renderer
-and locked dependencies come from `main`; only allowlisted Markdown and the manifest are read
-from the selected branch commit. It does not install that branch's dependencies or run its scripts.
+and locked dependencies come from `main`. The preview reads only the allowlisted Markdown,
+manifest and optional setup templates from the selected branch commit. It does not install
+that branch's dependencies or run its scripts.
 Only repository branches are accepted; fork PR code is not executed.
 
 The dev site has its own asset paths, local search index, preview banner, and no-index metadata.

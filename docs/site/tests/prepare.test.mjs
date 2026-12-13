@@ -71,6 +71,41 @@ test('a missing tag or historical page fails instead of falling back to current'
   assert.throws(() => prepare({...f, releases: [release('v0.4.0')]}), /Missing or non-regular/);
 });
 
+test('setup downloads follow the product tag even when the guide has a later correction', t => {
+  const f = fixture(t);
+  f.write('docker-compose.images.yml', 'release base\n\n');
+  f.write('compose.mcp.yaml', 'release addition\n');
+  f.write('deploy/Caddyfile.mcp', 'release proxy\n');
+  f.git('add', '.'); f.git('commit', '-m', 'Ship templates'); f.git('tag', 'v0.6.0');
+
+  f.write('docs/site/content.json', JSON.stringify({...manifest, setupDownloads: true}));
+  f.write('docs/guides/install.md', '[Base](../../docker-compose.images.yml)\n[Proxy](../../deploy/Caddyfile.mcp)');
+  f.write('docker-compose.images.yml', 'newer base\n');
+  f.git('add', '.'); f.git('commit', '-m', 'Correct guide after product changed');
+  f.write('docs/site/publication.json', JSON.stringify({
+    schemaVersion: 1, withdrawnVersions: [], sourceOverrides: {'0.6.0': f.git('rev-parse', 'HEAD')},
+  }));
+  const options = {...f, releases: [release('v0.6.0'), release('v0.2.0')]};
+  const before = prepare(options);
+  const read = name => readFileSync(path.join(f.output, name), 'utf8');
+  const downloads = '.generated/static/downloads';
+  assert.equal(read(`${downloads}/0.6.0/compose.yaml`), 'release base\n\n');
+  assert.equal(read(`${downloads}/0.6.0/compose.mcp.yaml`), 'release addition\n');
+  assert.equal(read(`${downloads}/0.6.0/Caddyfile.mcp`), 'release proxy\n');
+  assert.equal(read(`${downloads}/next/compose.yaml`), 'newer base\n');
+  assert.throws(() => read(`${downloads}/0.2.0/compose.yaml`), /ENOENT/);
+  const page = read('versioned_docs/version-0.6.0/guides/install.md');
+  assert.ok(page.includes('downloads/0.6.0/compose.yaml'));
+  assert.ok(page.includes('downloads/0.6.0/Caddyfile.mcp'));
+  f.write('compose.mcp.yaml', 'updated addition\n');
+  assert.notEqual(prepare(options).contentHash, before.contentHash);
+  prepare(f);
+  assert.throws(() => read(`${downloads}/0.6.0/compose.yaml`), /ENOENT/);
+  rmSync(path.join(f.root, 'compose.mcp.yaml'));
+  symlinkSync('README.md', path.join(f.root, 'compose.mcp.yaml'));
+  assert.throws(() => prepare(f), /Symlink/);
+});
+
 test('a branch preview reads only the selected immutable Markdown snapshot with the trusted renderer', t => {
   const f = fixture(t);
   const result = prepare({...f, currentRef: f.releaseSha});

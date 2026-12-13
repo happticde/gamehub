@@ -1,7 +1,7 @@
 # Configuration reference
 
-These settings apply to the standalone [release Compose template](../../docker-compose.images.yml).
-Save that file as `compose.yaml` for your installation. Supply secrets yourself.
+These settings apply to [compose.yaml](../../docker-compose.images.yml) from the
+[installation guide](installation.md). Supply secrets yourself.
 The source-build file `docker-compose.yml` uses most of the same settings.
 Changing settings usually requires recreating the affected containers.
 A restart alone does not update their environment.
@@ -10,7 +10,7 @@ A restart alone does not update their environment.
 
 | Variable | Default / purpose |
 | --- | --- |
-| `GAMEHUB_VERSION` | Required by the release template; full release tag, such as `v0.2.0`. Used for all three GameHub images. |
+| `GAMEHUB_VERSION` | Full release tag for all three GameHub images, for example `v0.6.0`. |
 | `GAMEHUB_FRONTEND_BIND_IP` | `127.0.0.1`; host address for the published frontend port. Set to a reserved private/VPN interface address when the HTTPS proxy runs on another host. |
 | `CORE_DB_PROVIDER` | `Postgres`; Core supports `Postgres` or `Sqlite` |
 | `INGEST_DB_PROVIDER` | `Sqlite`; Ingest database provider |

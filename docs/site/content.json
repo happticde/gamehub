@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "setupDownloads": true,
   "sections": [
     { "label": "Start here", "items": ["index.md", "guides/installation.md", "guides/first-library.md"] },
     { "label": "Use GameHub", "items": ["guides/library.md", "guides/platforms.md", "guides/steam.md", "guides/gog.md", "guides/playstation.md", "guides/epic.md", "guides/connection-helper.md", "guides/tracking.md", "guides/correct-matches.md", "guides/merge-split.md", "guides/physical-games.md"] },
