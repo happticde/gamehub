@@ -3,9 +3,9 @@
 This is the supported server preparation path for [Model Context Protocol (MCP)](https://modelcontextprotocol.io/)
 user connections in versions containing [#114](https://github.com/happticde/gamehub/issues/114).
 It reuses your existing GameHub installation, database, provider sign-in and Caddy upstream.
-Native remote assistant login at `/mcp` remains unavailable until the
-[Remote access acceptance gate](https://github.com/happticde/gamehub/issues/80) is merged and verified.
-Preparing these files does not publish or enable that future transport.
+Remote login and library access are **off by default**. Prepare the server first.
+Only [enable remote clients](#enable-remote-clients) after the owner publishes a release
+that passes the [remote access gate](https://github.com/happticde/gamehub/issues/80).
 
 ## Before setup
 
@@ -101,9 +101,52 @@ must not enter request logs. See the official
 [Caddy reverse-proxy reference](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).
 After the explicit deployment/reload, check your usual browser library and provider sign-in.
 `/mcp/verify` should lead through normal sign-in. Public `/connect/verify`, its subpaths,
-`/connect/authorize/consent` and `/internal/mcp/readiness` must return `404`. `/mcp` is still `404`
-in this delivery. The existing Docker client uses the same public issuer and `/api` resource;
-the gateway supports only the delivered device/token/revocation and scoped library operations.
+`/connect/authorize/consent` and `/internal/mcp/readiness` must return `404`. Check that
+`POST /mcp` and `GET /connect/authorize` also return `404` before opting in. The existing
+Docker client keeps its device login and separate `/api` resource.
+
+## Enable remote clients
+
+Use the matching release's Frontend and Compose addition **before** reloading the new site
+on an upgrade. Retire the isolated acceptance configuration and its temporary switch.
+The new site sends the exact remote routes to Frontend. Older sites block them at Caddy.
+Keep Core private. Allow Core to retrieve the two public
+[client metadata documents](https://github.com/happticde/gamehub/blob/main/docs/mcp-minimal-setup-contract.md#native-clients-and-registration-decision)
+over HTTPS for new logins. GameHub accepts only the native Codex and Hermes profiles.
+
+After readiness and the disabled checks pass, set `GAMEHUB_MCP_REMOTE_ENABLED=true`
+in your deployment process when recreating Frontend. For a one-time deployment run:
+
+```bash
+GAMEHUB_MCP_REMOTE_ENABLED=true docker compose -f compose.yaml -f compose.mcp.yaml up -d --no-deps frontend
+docker compose -f compose.yaml -f compose.mcp.yaml exec frontend node scripts/mcp-readiness.mjs
+curl -i -X POST https://games.example.com/mcp
+```
+
+Use your own origin. Repeat the setting on every Frontend recreation. Only the exact value
+`true` enables remote access. No additional keys, ports or setup command are needed.
+
+| Public check | Expected result |
+| --- | --- |
+| Unauthenticated `POST /mcp` | `401` with a `WWW-Authenticate` challenge for your origin's `/.well-known/oauth-protected-resource/mcp` and `library:read` |
+| `GET /mcp` | `405` because the server uses a stateless transport |
+| `GET /.well-known/oauth-authorization-server` | `200` with your origin followed by `/` as issuer |
+| `GET /.well-known/oauth-protected-resource/mcp` | `200` with your origin followed by `/mcp` as resource |
+| `/mcp/`, `/connect/verify`, `/connect/authorize/consent`, `/internal/mcp/readiness` | `404` for reads and submissions, even after enablement |
+
+If a private path responds differently, close access and check the active site and upstream.
+If the transport still returns `404`, check the release, site and Frontend setting. A `ready`
+report checks the service pairing only. Verify browser sign-in, then follow the
+[native client guide](mcp.md#connect-remotely) with each client.
+
+### Turn off remote access
+
+Revoke unwanted connections under **Admin → Security**. Repeat the deployment command
+with `GAMEHUB_MCP_REMOTE_ENABLED=false`. Check for `404` on both remote entry points
+and confirm the browser library still works. Pending remote approvals can no longer be
+submitted. Discovery, device login and shared token and revocation endpoints remain
+available. Disabling access preserves grants, so existing connections may work again
+after re-enabling. Keep the database and both managed volumes.
 
 ## Diagnose readiness
 

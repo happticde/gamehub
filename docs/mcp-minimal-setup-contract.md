@@ -133,8 +133,8 @@ A valid remote identity missing the read permission receives 403 with `insuffici
 Authorization-server metadata describes the bounded Codex and Hermes client documents, the code
 flow with `S256`, and the optional `tracking:write` and `offline_access` scopes. Public discovery
 requires no credentials. Basic resource access requires `library:read`. The advertised issuer is
-exactly `O/`, matching the native authorization response. The shipped Caddy rules still gate remote
-login and transport until #80.
+exactly `O/`, matching the native authorization response. The shipped Caddy site forwards
+the exact routes to Frontend, which keeps remote login and transport disabled by default.
 
 The private `/mcp` route uses the MCP C# software development kit (SDK) in Core. It runs one
 server context per request and has no transport session identifier to share, expire, or restore
@@ -146,14 +146,15 @@ user grant authorizes each operation. Core limits the transport to 16 concurrent
 replica and returns 429 when that capacity is full. Tracking requires explicit write consent.
 Core checks it again inside the transaction that commits the update, using the same database
 locks as refresh and revocation. The existing Docker client uses its separate REST resource and
-grant. The shipped Caddy site returns 404 for `/mcp` until the remote release gate in #80.
+grant. Frontend returns 404 for `/mcp` until the operator explicitly enables remote access.
 
 Core can stage the remote browser flow through the managed gateway. OpenIddict stores an
 encrypted, five-minute authorization request and issues a two-minute authorization code after
 the account approves it. The browser continuation carries only a request reference. An approval
 is bound to the displayed account and its verified provider session. The callback receives the
-code, original state, and exact issuer after Core commits the decision. The shipped Frontend
-and Caddy block the public authorization entry point until the remote release gate.
+code, original state, and exact issuer after Core commits the decision. The same
+[operator setting](guides/mcp-deployment.md#enable-remote-clients) gates the authorization
+start, browser review and submission. A pending form cannot bypass a disabled Frontend.
 
 ### Isolated acceptance for #80
 
@@ -166,14 +167,14 @@ The following controls apply only to the pre-release test site.
    The site restricts access to that peer, except for the provider's signed back-channel logout.
    Validate and reload the test site before enabling the Frontend switch.
 2. In the source checkout, use the test project's original Compose name. Rebuild Frontend with
-   `GAMEHUB_MCP_REMOTE_ACCEPTANCE=true docker compose -p gamehub-qa -f docker-compose.yml -f compose.mcp.yaml up -d --build --no-deps frontend`.
+   `GAMEHUB_MCP_REMOTE_ENABLED=true docker compose -p gamehub-qa -f docker-compose.yml -f compose.mcp.yaml up -d --build --no-deps frontend`.
    Repeat the assignment when recreating Frontend during the test. The switch defaults to off.
 3. From the allowed client, run `curl -i -X POST https://games.example.com/mcp` with the test
    hostname. Expect `401` and a `WWW-Authenticate` header pointing to the site's resource metadata.
    The stateless transport returns `405` for GET. A request from a different peer returns `404`.
-4. After testing, revoke the test connections, restore the standard [Caddy site](../deploy/Caddyfile.mcp)
-   and recreate Frontend with the same command using `GAMEHUB_MCP_REMOTE_ACCEPTANCE=false`.
-   Verify that the same POST returns `404`.
+4. After testing, revoke the test connections and recreate Frontend with the same command
+   using `GAMEHUB_MCP_REMOTE_ENABLED=false`. Verify that the same POST returns `404` from the
+   allowed client before restoring the standard [Caddy site](../deploy/Caddyfile.mcp).
 
 ### Private consent and browser callbacks
 

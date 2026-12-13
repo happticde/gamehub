@@ -2,7 +2,7 @@ import "server-only";
 import { getManagedMcpConfig, managedMcpHeaders } from "@/lib/mcp-managed-config.mjs";
 import { parseMcpRemoteStart } from "@/lib/mcp-remote-contract";
 
-/** Only exact protocol routes exposed by this gateway. The public edge keeps /mcp private. */
+/** Match exact protocol routes before checking deployment settings or contacting Core. */
 export function isMcpGatewayRoute(path: string, method: string): boolean {
     if (path === "/mcp") return ["GET", "POST", "DELETE"].includes(method);
     if (path === "/.well-known/oauth-protected-resource/mcp" || path === "/.well-known/oauth-authorization-server") {
@@ -22,7 +22,7 @@ export async function forwardMcpRequest(request: Request): Promise<Response> {
         const config = getManagedMcpConfig();
         const remote = url.pathname === "/mcp";
         const authorize = url.pathname === "/connect/authorize";
-        if (!config || ((remote || authorize) && !config.remoteAcceptance)) {
+        if (!config || ((remote || authorize) && !config.remoteEnabled)) {
             return new Response(null, { status: 404 });
         }
         // Native Node fetch owns its upstream Host. Validate the incoming public authority here;

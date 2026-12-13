@@ -2,8 +2,11 @@
 # The cross-host link must already use a trusted private network or encrypted tunnel.
 # No access log: authorization queries and codes must not enter request logs.
 games.example.com {
-    # Keep the exact remote transport private until its authorization and release gate pass.
-    @private path /mcp /mcp/ /connect/verify /connect/verify/* /connect/authorize /connect/authorize/* /internal /internal/*
+    # Frontend gates /mcp and /connect/authorize. Never proxy private continuations.
+    @private {
+        path /internal /internal/* /connect /connect/* /mcp/* /api/mcp /api/mcp/*
+        not path /connect/authorize /connect/device /connect/token /connect/revoke /mcp/authorize /mcp/verify /api/mcp/authorize /api/mcp/consent
+    }
     handle @private {
         respond 404
     }

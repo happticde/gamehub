@@ -1,7 +1,10 @@
 # Isolated test site only. Replace the example peer with the tester's direct
 # address as seen by Caddy. Never use a shared proxy address or forwarded header.
 games.example.com {
-    @private path /mcp/ /connect/verify /connect/verify/* /connect/authorize/* /internal /internal/*
+    @private {
+        path /internal /internal/* /connect /connect/* /mcp/* /api/mcp /api/mcp/*
+        not path /connect/authorize /connect/device /connect/token /connect/revoke /mcp/authorize /mcp/verify /api/mcp/authorize /api/mcp/consent
+    }
     @outside {
         not remote_ip 192.0.2.1
         not path /api/auth/oidc/backchannel-logout

@@ -57,7 +57,7 @@ type RemoteDecision = { action: "preview" } | {
 /** The managed browser route alone can contact the private authorization continuation. */
 export async function sendMcpRemoteConsent(request: McpRemoteRequest, decision: RemoteDecision, accessToken: string) {
     const config = getManagedMcpConfig();
-    if (!config) throw new Error("mcp_remote_consent_disabled");
+    if (!config?.remoteEnabled) throw new Error("mcp_remote_consent_disabled");
     const body = new URLSearchParams({ client_id: request.clientId, request_uri: request.requestUri, action: decision.action });
     if (decision.action !== "preview") body.set("confirmation", decision.confirmation);
     if (decision.action === "approve") body.set("allow_tracking_write", String(decision.allowTrackingWrite));

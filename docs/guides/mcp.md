@@ -3,10 +3,55 @@
 The optional GameHub MCP server lets a compatible assistant search your collection, inspect games,
 get statistics or a random pick, list tags, and update play status or personal ratings.
 
-It runs as a local stdio process and connects to Core. It is separate from the platform connection
-helper and is not needed to use the web application.
+Choose a remote connection in Codex or Hermes when your operator has enabled it.
+The [local Docker setup](#local-client-requirements) remains available separately.
+Neither connection is required to use the web application.
 
-## Requirements
+## Connect remotely
+
+Use a release that passed [remote acceptance](https://github.com/happticde/gamehub/issues/80)
+and ask your operator for the [enabled GameHub address](mcp-deployment.md#enable-remote-clients).
+Run the command-line client on the computer where you open the browser. The browser must
+be able to return to the client's local callback. No Docker installation, copied access
+token or manual client registration is needed.
+
+Replace `games.example.com` with your site's hostname. Use a distinct connection name
+if you already have a local entry called `gamehub`.
+
+**[Codex](https://developers.openai.com/codex/mcp)** — add the server once. If login
+doesn't start automatically, run the second command.
+
+```bash
+codex mcp add gamehub --url https://games.example.com/mcp
+codex mcp login gamehub
+```
+
+**[Hermes Agent](https://hermesagent.com/docs/user-guide/features/mcp)** — add this
+entry under `mcp_servers` in your profile's `config.yaml`, then run `hermes mcp login gamehub`.
+
+```yaml
+mcp_servers:
+  gamehub:
+    url: https://games.example.com/mcp
+    auth: oauth
+```
+
+Approve only a login you started. Check the assistant, address and signed-in account
+before choosing **Approve connection**. Start with read access and ask for a game you
+recognize. Reconnect and verify that the same library appears.
+
+GameHub initially advertises `library:read`. For status and rating changes, request
+`tracking:write` alongside it in a fresh login and explicitly check **Also allow changes
+to play status and ratings**. For example, in Codex use
+`codex mcp login gamehub --scopes library:read,tracking:write,offline_access`.
+The optional `offline_access` permission allows renewal. Without renewal, sign in again
+when access expires. If the checkbox is missing, the client did not request write access.
+Reconnecting cannot add permissions to an existing grant.
+
+To disconnect one assistant, revoke that connection in **Admin → Security**. Your browser
+and other connections keep working. To reconnect after revocation, sign in and approve again.
+
+## Local client requirements
 
 - A running Core service reachable from the assistant's computer.
 - Docker running on the assistant's computer for the image-based setup below.
@@ -297,4 +342,4 @@ mode. See [API overview](api.md) and [Troubleshooting](troubleshooting.md).
 
 The Docker image supports explicit user login and the separate API-key compatibility mode.
 User credentials preserve Core's guarded tenant/session boundaries; they never enable guarded
-mode themselves. Remote Streamable HTTP transport remains separate future work.
+mode themselves.

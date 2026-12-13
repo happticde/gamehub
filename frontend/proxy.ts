@@ -34,7 +34,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
         return NextResponse.next();
     }
     if (path === "/mcp") return NextResponse.next();
-    if (path === "/internal" || path.startsWith("/internal/")
+    if ((path.startsWith("/mcp/") && path !== "/mcp/verify" && path !== "/mcp/authorize")
+        || path === "/internal" || path.startsWith("/internal/")
         || path.startsWith("/.well-known/oauth")) {
         return new NextResponse(null, { status: 404 });
     }
