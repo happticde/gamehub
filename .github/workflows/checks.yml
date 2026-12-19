@@ -251,6 +251,9 @@ jobs:
       - run: dotnet restore
       - run: dotnet build --no-restore --verbosity quiet
       - run: dotnet test --no-build --verbosity quiet
+      - name: Simulate a late backend failure for issue 145 on the benchmark branch
+        if: github.ref == 'refs/heads/codex/145-image-scheduling-benchmark'
+        run: exit 1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: services/cli/go.mod
@@ -377,7 +380,7 @@ jobs:
 
   images:
     name: Image scan (${{ matrix.component }}, ${{ matrix.arch }})
-    needs: [select, workflow, gitleaks, semgrep, dependencies, backend, frontend, cli, docs]
+    needs: [select, workflow, gitleaks, semgrep, dependencies, frontend, cli, docs]
     if: >-
       ${{ always() && !cancelled() && needs.select.outputs.images == 'true'
           && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
