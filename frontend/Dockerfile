@@ -1,4 +1,5 @@
-FROM node:26-alpine AS base
+# Build native dependencies against the same Debian release as the runtime.
+FROM node:26-trixie-slim AS base
 
 # Compile a dependency-free notice collector for the native build platform.
 FROM golang:1.27.5-bookworm AS notice-builder
@@ -20,7 +21,6 @@ RUN GAMEHUB_LICENSE_DIR=/licensing GAMEHUB_SOURCE_REVISION="$REVISION" \
 
 # Install dependencies only when needed
 FROM base AS deps
-RUN apk add --no-cache libc6-compat
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -40,16 +40,8 @@ ENV GAMEHUB_NOTICE_GENERATOR=/usr/local/bin/license-notices
 RUN GAMEHUB_LICENSE_DIR=/licensing GAMEHUB_BUILD_VERSION="$VERSION" \
     GAMEHUB_SOURCE_REVISION="$REVISION" GAMEHUB_SOURCE_REPOSITORY="$SOURCE_REPOSITORY" npm run build
 
-# Production image, copy all the files and run next
-FROM base AS runner
-# Require Alpine's CVE-2026-124747 fix even when an architecture's mirror lags.
-RUN apk add --no-cache --upgrade \
-    'busybox>=1.38.0-r12' 'busybox-binsh>=1.38.0-r12' 'ssl_client>=1.38.0-r12'
-# The standalone server runs directly with Node. Package managers are build tools;
-# remove their bundled dependencies from the shipped runtime image.
-RUN rm -rf /usr/local/lib/node_modules/npm /opt/yarn-v* \
-    && rm -f /usr/local/bin/npm /usr/local/bin/npx \
-       /usr/local/bin/yarn /usr/local/bin/yarnpkg
+# Distroless provides Node as its entrypoint, without a shell or package manager.
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661 AS runner
 ARG VERSION=dev
 ARG REVISION=unknown
 LABEL org.opencontainers.image.version=$VERSION \
@@ -61,27 +53,24 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
-
-# Set the correct permission for prerender cache
-RUN mkdir .next
-RUN chown nextjs:nodejs .next
+# Compose probes and the operator readiness command invoke node by name.
+ENV PATH="/nodejs/bin:${PATH}"
 
 # Copy necessary files from the builder
 COPY --from=builder /app/public ./public
 # Runtime-only downloads let BuildKit build Next.js and the Go helper independently.
 COPY --from=helper-builder /downloads ./public/downloads/helper
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder --chown=1001:1001 /app/.next/standalone ./
+COPY --from=builder --chown=1001:1001 /app/.next/static ./.next/static
 COPY --from=builder /app/lib/mcp-managed-config.mjs ./lib/mcp-managed-config.mjs
 COPY --from=builder /app/scripts/mcp-readiness.mjs ./scripts/mcp-readiness.mjs
 
-USER nextjs
+# Keep the owner expected by the managed frontend state volume.
+USER 1001:1001
 
 EXPOSE 3000
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 
 # server.js is created by next build from the standalone output
-CMD ["node", "server.js"]
+CMD ["server.js"]
