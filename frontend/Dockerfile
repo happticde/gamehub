@@ -42,8 +42,9 @@ RUN GAMEHUB_LICENSE_DIR=/licensing GAMEHUB_BUILD_VERSION="$VERSION" \
 
 # Production image, copy all the files and run next
 FROM base AS runner
-# Apply Alpine's CVE-2026-124747 fix until the Node base includes it.
-RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
+# Require Alpine's CVE-2026-124747 fix even when an architecture's mirror lags.
+RUN apk add --no-cache --upgrade \
+    'busybox>=1.38.0-r12' 'busybox-binsh>=1.38.0-r12' 'ssl_client>=1.38.0-r12'
 # The standalone server runs directly with Node. Package managers are build tools;
 # remove their bundled dependencies from the shipped runtime image.
 RUN rm -rf /usr/local/lib/node_modules/npm /opt/yarn-v* \
