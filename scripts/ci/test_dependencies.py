@@ -157,12 +157,12 @@ class DependencyTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'must come from Directory.Packages.props'):
                 dependencies.check(root)
 
-    def test_images_wait_for_all_source_checks_except_backend(self):
+    def test_images_wait_for_all_source_checks(self):
         workflow = (Path(__file__).resolve().parents[2] / '.github/workflows/checks.yml').read_text()
         image_job = workflow.split('\n  images:\n', 1)[1].split('\n  required:\n', 1)[0]
         needs = image_job.split('needs: [', 1)[1].split(']', 1)[0]
         self.assertEqual({value.strip() for value in needs.split(',')},
-                         {'select', 'workflow', 'gitleaks', 'semgrep', 'dependencies', 'frontend', 'cli', 'docs'})
+                         {'select', 'workflow', 'gitleaks', 'semgrep', 'dependencies', 'backend', 'frontend', 'cli', 'docs'})
         self.assertIn("!contains(needs.*.result, 'failure')", image_job)
         self.assertIn("!contains(needs.*.result, 'cancelled')", image_job)
         self.assertIn("needs.select.outputs.images == 'true'", image_job)
