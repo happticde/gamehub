@@ -27,6 +27,12 @@ out another tag; do not overwrite operator changes.
 
 ## Release-image installation
 
+Compare your `compose.yaml` with the [Compose file for the target release](../../docker-compose.images.yml)
+and keep your local settings. If the frontend health check still calls `wget`, replace that
+check with the Node.js check from the target file before upgrading. The
+[Distroless frontend](https://github.com/GoogleContainerTools/distroless/tree/main/nodejs)
+omits `wget` and a shell. An old check will report the running frontend as unhealthy.
+
 Set `GAMEHUB_VERSION` to the target published tag in your deployment configuration.
 Run from the folder containing the release `compose.yaml`:
 

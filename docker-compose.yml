@@ -42,7 +42,13 @@ services:
       core:
         condition: service_healthy
     healthcheck:
-      test: [ "CMD", "wget", "-qO-", "http://127.0.0.1:3000" ]
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3000/', {redirect: 'manual'})
+          .then(r => process.exit(r.status < 400 ? 0 : 1), () => process.exit(1))
       interval: 10s
       timeout: 5s
       retries: 5

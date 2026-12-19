@@ -485,7 +485,7 @@ func newPsnBrowserAllocator(parent context.Context, profileDir string, remoteDeb
 		if err != nil {
 			return nil, nil, false, err
 		}
-		allocatorCtx, cancelAllocator := remote.NewAllocator(parent, browserWSURL, remote.NoModifyURL)
+		allocatorCtx, cancelAllocator := remote.NewAllocator(parent, browserWSURL)
 		return allocatorCtx, cancelAllocator, true, nil
 	}
 
