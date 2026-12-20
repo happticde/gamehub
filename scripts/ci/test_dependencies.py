@@ -3,6 +3,7 @@
 import importlib.util
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -156,6 +157,16 @@ class DependencyTests(unittest.TestCase):
             file.write_text(file.read_text() + '\nARG DOTNET_EF_VERSION=10.0.13\n')
             with self.assertRaisesRegex(ValueError, 'must come from Directory.Packages.props'):
                 dependencies.check(root)
+
+    def test_alpine_runtimes_require_patched_busybox_even_on_stale_mirrors(self):
+        root = Path(__file__).resolve().parents[2]
+        for service in ('core', 'ingest', 'mcp'):
+            runtime = (root / f'services/{service}/Dockerfile').read_text().rsplit('\nFROM ', 1)[-1]
+            packages = [arg for line in runtime.replace('\\\n', ' ').splitlines()
+                        if line.startswith('RUN apk add ') for arg in shlex.split(line)]
+            for package in ('busybox', 'busybox-binsh', 'ssl_client'):
+                with self.subTest(service=service, package=package):
+                    self.assertIn(f'{package}>=1.37.0-r35', packages)
 
     def test_images_wait_for_all_source_checks(self):
         workflow = (Path(__file__).resolve().parents[2] / '.github/workflows/checks.yml').read_text()

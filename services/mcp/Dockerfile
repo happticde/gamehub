@@ -18,8 +18,9 @@ RUN license-notices -kind nuget -input obj/project.assets.json -legal /src/licen
 
 # The stdio server needs the .NET runtime, with no HTTP listener or SDK.
 FROM mcr.microsoft.com/dotnet/runtime:10.0-alpine
-# Apply Alpine's CVE-2026-140044 fix until the .NET base includes it.
-RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
+# Reject stale mirrors missing Alpine's CVE-2026-38754 and CVE-2026-124747 fixes.
+RUN apk add --no-cache --upgrade \
+    'busybox>=1.37.0-r35' 'busybox-binsh>=1.37.0-r35' 'ssl_client>=1.37.0-r35'
 ARG VERSION=0.0.0
 ARG REVISION=unknown
 ARG SOURCE_REPOSITORY=happticde/gamehub
