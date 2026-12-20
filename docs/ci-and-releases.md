@@ -29,6 +29,9 @@ Pages publication remains exclusively manual; see [Documentation](documentation.
 Image builds wait for all selected source checks to succeed.
 Failed lint, restore, test, or security checks stop the expensive image jobs.
 The final aggregate still rejects missing checks and unexpected skips.
+The [image scheduling study](image-scheduling.md) measures the time saved and extra work
+on backend failures if images start earlier.
+
 NuGet versions come from `Directory.Packages.props`, including test dependencies.
 An early check rejects local version overrides and separate devcontainer EF tool pins.
 The devcontainer reads its `dotnet-ef` version from the central EF Core Design package at build
