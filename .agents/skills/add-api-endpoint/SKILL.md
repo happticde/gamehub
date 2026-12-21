@@ -1,96 +1,44 @@
 ---
-name: Add API Endpoint
-description: How to add a new endpoint to the Core or Ingest service following project conventions
+name: add-api-endpoint
+description: Add or change a GameHub Core or Ingest application programming interface (API) endpoint, including client integration and tests.
 ---
 
-# Add API Endpoint
+# Add a GameHub endpoint
 
-## 1. Choose the Right Controller
+Read the [backend conventions](../../../docs/agents/backend.md) and the tenant
+requirements in [the project guide](../../../AGENTS.md#project-boundaries).
+Check the neighboring actions for the correct route and authorization policy.
 
-| Service | Controller | When to use |
-|---------|-----------|-------------|
-| Core (:5001) | `LibraryController.cs` | Unified library, enrichment, sync, stats |
-| Ingest (:5000) | `RetrieveController.cs` | Platform fetching / ingestion |
-| Ingest (:5000) | `ExportController.cs` | Data export for Core sync |
-| Ingest (:5000) | `*IngestController.cs` | Raw data CRUD per platform |
+| Responsibility | Controller |
+| --- | --- |
+| Unified library, matching, enrichment and sync | Core `LibraryController` |
+| Provider retrieval | Ingest `RetrieveController` |
+| Data export for Core sync | Ingest `ExportController` |
+| Raw platform records | Ingest platform-specific `IngestControllerBase` subclasses |
 
-## 2. Endpoint Structure
+## Implement the action
 
-Every endpoint must follow this pattern:
+- Include the request method, route and purpose in the `/// <summary>` comment.
+- Bind optional query values with `[FromQuery]` and nullable defaults. Use a typed
+  `[FromBody]` record for payloads. Derive ownership from trusted authentication.
+- Use asynchronous database calls and structured `ILogger` fields. Never log tokens,
+  credentials or raw request bodies.
+- Match existing response types. Use a named response model for complex contracts.
 
-```csharp
-/// <summary>
-/// HTTP_METHOD: api/library/endpoint-name
-/// One-line description of what this endpoint does.
-/// </summary>
-[HttpGet("endpoint-name")]  // or HttpPost, HttpPut, HttpDelete
-public async Task<IActionResult> MethodName(
-    [FromQuery] string? optionalParam = null)
-{
-    _logger.LogInformation("Descriptive message {@Param}", optionalParam);
+## Connect the frontend when needed
 
-    // Business logic using _db (CoreContext/IngestContext)
+Read the [frontend conventions](../../../docs/agents/frontend.md). Match the TypeScript
+contract in `frontend/types/` to the serialized response, with PascalCase type names
+and camelCase properties. For authenticated Core calls use the existing helpers.
 
-    return Ok(new { Property = value });
-}
-```
+- Browser components call [fetchAuthenticated](../../../frontend/lib/authenticated-fetch.ts)
+  with the same-origin `/api/core/...` route. The server handles session cookies.
+- Server components use [fetchCoreApi](../../../frontend/lib/core-api.ts).
+  Keep internal Core-to-Ingest credentials and tenant delegation on the server.
 
-### Conventions Checklist
+## Verify
 
-- [ ] **XML doc comment** (`/// <summary>`) with HTTP method and route
-- [ ] **ILogger** — use structured logging with `{NamedParams}`, not string interpolation
-- [ ] **Async** — all database calls must be `async`/`await`
-- [ ] **Return types** — use anonymous objects for simple responses, DTOs for complex ones
-- [ ] **Query params** — use `[FromQuery]` with nullable defaults
-- [ ] **Body params** — use a record or DTO class with `[FromBody]`
-
-## 3. Add TypeScript Type (Frontend)
-
-If the endpoint will be consumed by the frontend, add a matching interface in `frontend/types/game.ts`:
-
-```typescript
-/** Brief description — from GET /api/library/endpoint-name */
-export interface EndpointResponse {
-    propertyName: string;
-    count: number;
-}
-```
-
-**Naming**: Use PascalCase interface names. Use camelCase property names (C# auto-converts PascalCase to camelCase in JSON).
-
-## 4. Frontend API Proxy
-
-The Next.js app proxies API requests via `next.config.ts` rewrites:
-- `/api/core/*` → `http://host.docker.internal:5001/api/*`
-- `/api/ingest/*` → `http://host.docker.internal:5000/api/*`
-
-Client-side fetch calls should use the proxy paths:
-```typescript
-const res = await fetch("/api/core/library/endpoint-name");
-```
-
-## 5. Test Pattern
-
-Add a test in `tests/GameHub.Tests/` following the naming convention:
-
-```
-MethodName_Scenario_ExpectedResult
-```
-
-Example: `GetStats_WithEnrichedGames_ReturnsCorrectCounts`
-
-## 6. Verify
-
-```bash
-# Build backend
-docker exec -w /workspaces/gamehub gamehub_devcontainer-app-1 \
-  dotnet build services/core/GameHub.Core.csproj --verbosity quiet
-
-# Run tests
-docker exec -w /workspaces/gamehub gamehub_devcontainer-app-1 \
-  dotnet test --verbosity quiet
-
-# Build frontend (if types were added)
-docker exec -w /workspaces/gamehub/frontend gamehub_devcontainer-app-1 \
-  npm run build
-```
+Add coverage in `tests/GameHub.Tests/` using `MethodName_Scenario_ExpectedResult`.
+Include authorization and isolation cases for tenant-owned data. Follow the
+[GameHub checks](../../../docs/agents/dev-env.md#checks-by-scope) for the affected
+services, frontend contracts and session boundaries.
