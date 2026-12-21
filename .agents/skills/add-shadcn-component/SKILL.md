@@ -1,11 +1,11 @@
 ---
-name: Add shadcn Component
-description: How to manually add a shadcn/ui component to this project (npx is unavailable)
+name: add-shadcn-component
+description: Add a shadcn/ui component to the GameHub frontend using its local Radix imports and styling conventions.
 ---
 
 # Add shadcn Component
 
-Since `npx` is not available on the host, shadcn components must be created manually. Follow this checklist exactly.
+Follow the [frontend conventions](../../../docs/agents/frontend.md) and create the component manually.
 
 ## 1. Check Existing Components for Patterns
 
@@ -67,6 +67,4 @@ export { ComponentName, ComponentNameTrigger, ComponentNameContent }
 
 ## 4. Verify
 
-```bash
-docker exec -w /workspaces/gamehub/frontend gamehub_devcontainer-app-1 npm run build
-```
+Run the [frontend checks](../../../docs/agents/dev-env.md#checks-by-scope).
